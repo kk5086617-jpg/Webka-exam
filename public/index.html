@@ -75,14 +75,8 @@
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDT92xzzcAYTDczvnDqjeUZLE9AeXCMWLU",
-      authDomain: "webka-exam.firebaseapp.com",
-      projectId: "webka-exam",
-      storageBucket: "webka-exam.firebasestorage.app",
-      messagingSenderId: "340172401752",
-      appId: "1:340172401752:web:ef824a55f1ddb34c07ae2d"
-    };
+    const res = await fetch('/api/config');
+    const firebaseConfig = await res.json();
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
