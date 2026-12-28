@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кадровое агентство — Вход</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#0369a1',
+            accent: '#14b8a6',
+            bg: '#f4f7f9',
+            surface: '#ffffff',
+            text: '#0f172a',
+            danger: '#dc2626',
+          },
+          fontFamily: {
+            sans: ['"Inter"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-bg text-text font-sans min-h-screen flex items-center justify-center p-4">
+
+  <div class="bg-surface w-full max-w-md rounded-2xl border border-slate-200 shadow-sm p-8">
+    <h1 class="text-2xl font-bold text-primary mb-1">Кадровое агентство</h1>
+    <p id="subtitle" class="text-sm text-slate-500 mb-6">Вход в панель управления</p>
+
+    <form id="auth-form" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Email</label>
+        <input type="email" id="email" required
+          class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-primary"
+          placeholder="admin@agency.ru">
+      </div>
+
+      <div>
+        <label class="block text-sm font-medium mb-1">Пароль</label>
+        <input type="password" id="password" required minlength="6"
+          class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-primary"
+          placeholder="Минимум 6 символов">
+      </div>
+
+      <div id="message" class="hidden text-sm p-3 rounded-xl"></div>
+
+      <button type="submit" id="submit-btn"
+        class="w-full py-2.5 rounded-xl bg-primary text-white font-medium hover:opacity-90 transition">
+        Войти
+      </button>
+    </form>
+
+    <div class="mt-6 text-center text-sm text-slate-500">
+      <span id="toggle-text">Нет аккаунта?</span>
+      <button id="toggle-btn" type="button" class="text-primary font-medium hover:underline ml-1">
+        Зарегистрироваться
+      </button>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { 
+      getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, 
+      signOut, onAuthStateChanged 
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { 
+      getFirestore, doc, setDoc, getDoc 
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDT92xzzcAYTDczvnDqjeUZLE9AeXCMWLU",
+      authDomain: "webka-exam.firebaseapp.com",
+      projectId: "webka-exam",
+      storageBucket: "webka-exam.firebasestorage.app",
+      messagingSenderId: "340172401752",
+      appId: "1:340172401752:web:ef824a55f1ddb34c07ae2d"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let isLoginMode = true;
+    const form = document.getElementById('auth-form');
+    const subtitle = document.getElementById('subtitle');
+    const submitBtn = document.getElementById('submit-btn');
+    const toggleBtn = document.getElementById('toggle-btn');
+    const toggleText = document.getElementById('toggle-text');
+    const messageBox = document.getElementById('message');
+
+    function showMessage(text, isError = true) {
+      messageBox.textContent = text;
+      messageBox.classList.remove('hidden', 'bg-red-100', 'text-danger', 'bg-teal-100', 'text-accent');
+      if (isError) {
+        messageBox.classList.add('bg-red-100', 'text-danger');
+      } else {
+        messageBox.classList.add('bg-teal-100', 'text-accent');
+      }
+    }
+
+    toggleBtn.addEventListener('click', () => {
+      isLoginMode = !isLoginMode;
+      messageBox.classList.add('hidden');
+      if (isLoginMode) {
+        subtitle.textContent = 'Вход в панель управления';
+        submitBtn.textContent = 'Войти';
+        toggleText.textContent = 'Нет аккаунта?';
+        toggleBtn.textContent = 'Зарегистрироваться';
+      } else {
+        subtitle.textContent = 'Создание нового аккаунта';
+        submitBtn.textContent = 'Зарегистрироваться';
+        toggleText.textContent = 'Уже есть аккаунт?';
+        toggleBtn.textContent = 'Войти';
+      }
+    });
+
+    // Проверка роли при входе
+    async function checkRoleAndRedirect(user) {
+      try {
+        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        if (userDoc.exists() && userDoc.data().role === 'admin') {
+          window.location.href = '/admin';
+        } else {
+          await signOut(auth);
+          showMessage('Ты лох, и кенты твои такие же. Проваливай.', true);
+        }
+      } catch (err) {
+        console.error(err);
+        showMessage('Ошибка проверки прав доступа.', true);
+      }
+    }
+
+    // Если пользователь уже авторизован при открытии страницы
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        if (userDoc.exists() && userDoc.data().role === 'admin') {
+          window.location.href = '/admin';
+        }
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      messageBox.classList.add('hidden');
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        if (!isLoginMode) {
+          // Регистрация
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await setDoc(doc(db, 'users', cred.user.uid), {
+            email: email,
+            role: 'user',
+            createdAt: new Date().toISOString()
+          });
+          await signOut(auth);
+          showMessage('Аккаунт создан с ролью "user". Обратитесь к администратору для выдачи прав.', false);
+          toggleBtn.click();
+        } else {
+          // Вход
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          await checkRoleAndRedirect(cred.user);
+        }
+      } catch (error) {
+        let msg = 'Ошибка авторизации.';
+        if (error.code === 'auth/email-already-in-use') msg = 'Этот email уже зарегистрирован.';
+        if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') msg = 'Неверный email или пароль.';
+        if (error.code === 'auth/weak-password') msg = 'Пароль должен быть не менее 6 символов.';
+        showMessage(msg, true);
+      }
+    });
+  </script>
+</body>
+</html>

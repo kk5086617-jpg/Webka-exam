@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Кадровое агентство — Панель управления</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#0369a1',
+            accent: '#14b8a6',
+            bg: '#f4f7f9',
+            surface: '#ffffff',
+            text: '#0f172a',
+            danger: '#dc2626',
+          },
+          fontFamily: {
+            sans: ['"Inter"', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-bg text-text font-sans min-h-screen p-4 md:p-8">
+
+  <!-- Контейнер верхнего уровня -->
+  <div id="app-container" class="max-w-6xl mx-auto space-y-4">
+
+    <!-- Шапка -->
+    <header class="bg-surface rounded-2xl border border-slate-200 px-6 py-4 flex items-center justify-between shadow-sm">
+      <h1 class="text-lg md:text-xl font-bold text-primary">Кадровое агентство</h1>
+      <button id="logout-btn"
+        class="px-5 py-2 rounded-xl border border-slate-300 text-sm font-medium hover:bg-slate-100 transition">
+        Выйти
+      </button>
+    </header>
+
+    <!-- Панель поиска и добавления -->
+    <section class="bg-surface rounded-2xl border border-slate-200 px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+      <input type="text" id="search-input" placeholder="Поиск..."
+        class="w-full sm:w-1/3 px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:border-primary text-sm">
+
+      <button id="open-modal-btn"
+        class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium hover:bg-slate-100 transition">
+        + Добавить запись
+      </button>
+    </section>
+
+    <!-- Таблица данных -->
+    <main class="bg-surface rounded-2xl border border-slate-200 p-6 shadow-sm">
+      <h2 class="text-sm font-semibold text-slate-600 mb-4">Таблица данных (Вакансии)</h2>
+
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 bg-slate-50 text-sm text-slate-600">
+              <th class="py-3.5 px-4 font-medium">Должность</th>
+              <th class="py-3.5 px-4 font-medium">Компания</th>
+              <th class="py-3.5 px-4 font-medium">Зарплата</th>
+              <th class="py-3.5 px-4 font-medium">График работы</th>
+              <th class="py-3.5 px-4 font-medium text-right">Действия</th>
+            </tr>
+          </thead>
+          <tbody id="vacancies-tbody" class="divide-y divide-slate-200 text-sm">
+            <!-- Строки добавляются через JS -->
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- Экран загрузки / Нет доступа -->
+  <div id="status-screen" class="fixed inset-0 bg-bg flex items-center justify-center p-4">
+    <div class="bg-surface p-6 rounded-2xl border border-slate-200 text-center max-w-sm w-full">
+      <p id="status-text" class="text-slate-600 font-medium">Проверка прав доступа...</p>
+    </div>
+  </div>
+
+  <!-- Модальное окно (по кнопке) -->
+  <div id="modal-overlay" class="fixed inset-0 bg-black/40 hidden items-center justify-center p-4 z-50">
+    <div class="bg-surface w-full max-w-md rounded-2xl border border-slate-200 p-6 shadow-lg">
+      <h3 id="modal-title" class="text-lg font-bold mb-4 text-text">Добавить вакансию</h3>
+
+      <form id="vacancy-form" class="space-y-4">
+        <input type="hidden" id="vacancy-id">
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Должность</label>
+          <input type="text" id="position" required
+            class="w-full px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-primary text-sm"
+            placeholder="...">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Компания</label>
+          <input type="text" id="company" required
+            class="w-full px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-primary text-sm"
+            placeholder="...">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">Зарплата</label>
+          <input type="text" id="salary" required
+            class="w-full px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-primary text-sm"
+            placeholder="...">
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-1">График работы</label>
+          <input type="text" id="schedule" required
+            class="w-full px-4 py-2 rounded-xl border border-slate-300 focus:outline-none focus:border-primary text-sm"
+            placeholder="...">
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" id="close-modal-btn"
+            class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium hover:bg-slate-100">
+            Отмена
+          </button>
+          <button type="submit"
+            class="px-5 py-2 rounded-xl bg-primary text-white text-sm font-medium hover:opacity-90">
+            Сохранить
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { 
+      getFirestore, collection, doc, getDoc, getDocs, addDoc, 
+      updateDoc, deleteDoc, query, orderBy 
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDT92xzzcAYTDczvnDqjeUZLE9AeXCMWLU",
+      authDomain: "webka-exam.firebaseapp.com",
+      projectId: "webka-exam",
+      storageBucket: "webka-exam.firebasestorage.app",
+      messagingSenderId: "340172401752",
+      appId: "1:340172401752:web:ef824a55f1ddb34c07ae2d"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const appContainer = document.getElementById('app-container');
+    const statusScreen = document.getElementById('status-screen');
+    const statusText = document.getElementById('status-text');
+    const tbody = document.getElementById('vacancies-tbody');
+    const searchInput = document.getElementById('search-input');
+
+    const modalOverlay = document.getElementById('modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const vacancyForm = document.getElementById('vacancy-form');
+    const openModalBtn = document.getElementById('open-modal-btn');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+
+    let allVacancies = [];
+
+    // Защита страницы: доступ только для роли admin
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        window.location.href = '/';
+        return;
+      }
+
+      try {
+        const userDoc = await getDoc(doc(db, 'users', user.uid));
+        if (!userDoc.exists() || userDoc.data().role !== 'admin') {
+          statusText.textContent = 'Нет доступа';
+          statusText.classList.add('text-danger');
+          appContainer.classList.add('hidden');
+          return;
+        }
+
+        // Доступ разрешён
+        statusScreen.classList.add('hidden');
+        appContainer.classList.remove('hidden');
+        await loadVacancies();
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = 'Ошибка загрузки данных';
+      }
+    });
+
+    // Загрузка вакансий из Firestore
+    async function loadVacancies() {
+      const q = query(collection(db, 'vacancies'), orderBy('createdAt', 'desc'));
+      const snapshot = await getDocs(q);
+      allVacancies = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderTable(allVacancies);
+    }
+
+    // Отрисовка таблицы
+    function renderTable(items) {
+      tbody.innerHTML = '';
+      if (items.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-6 text-center text-slate-400">Записей пока нет</td>
+          </tr>`;
+        return;
+      }
+
+      items.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition';
+        tr.innerHTML = `
+          <td class="py-3.5 px-4 font-medium">${escapeHtml(item.position)}</td>
+          <td class="py-3.5 px-4">${escapeHtml(item.company)}</td>
+          <td class="py-3.5 px-4">${escapeHtml(item.salary)}</td>
+          <td class="py-3.5 px-4">${escapeHtml(item.schedule)}</td>
+          <td class="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
+            <button data-action="edit" data-id="${item.id}"
+              class="px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-medium hover:bg-slate-100">
+              Изменить
+            </button>
+            <button data-action="delete" data-id="${item.id}"
+              class="px-3.5 py-1.5 rounded-xl border border-red-200 text-danger text-xs font-medium hover:bg-red-50">
+              Удалить
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;');
+    }
+
+    // Поиск по таблице
+    searchInput.addEventListener('input', () => {
+      const term = searchInput.value.trim().toLowerCase();
+      const filtered = allVacancies.filter(v =>
+        [v.position, v.company, v.salary, v.schedule].some(
+          field => String(field || '').toLowerCase().includes(term)
+        )
+      );
+      renderTable(filtered);
+    });
+
+    // Открытие модального окна для добавления
+    openModalBtn.addEventListener('click', () => {
+      modalTitle.textContent = 'Добавить вакансию';
+      vacancyForm.reset();
+      document.getElementById('vacancy-id').value = '';
+      modalOverlay.classList.remove('hidden');
+      modalOverlay.classList.add('flex');
+    });
+
+    // Закрытие модального окна
+    function closeModal() {
+      modalOverlay.classList.add('hidden');
+      modalOverlay.classList.remove('flex');
+    }
+    closeModalBtn.addEventListener('click', closeModal);
+
+    // Обработка кнопок Изменить / Удалить в таблице
+    tbody.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+
+      const action = btn.dataset.action;
+      const id = btn.dataset.id;
+
+      if (action === 'delete') {
+        if (confirm('Удалить выбранную вакансию?')) {
+          await deleteDoc(doc(db, 'vacancies', id));
+          await loadVacancies();
+        }
+      }
+
+      if (action === 'edit') {
+        const item = allVacancies.find(v => v.id === id);
+        if (!item) return;
+
+        modalTitle.textContent = 'Редактировать вакансию';
+        document.getElementById('vacancy-id').value = item.id;
+        document.getElementById('position').value = item.position || '';
+        document.getElementById('company').value = item.company || '';
+        document.getElementById('salary').value = item.salary || '';
+        document.getElementById('schedule').value = item.schedule || '';
+
+        modalOverlay.classList.remove('hidden');
+        modalOverlay.classList.add('flex');
+      }
+    });
+
+    // Сохранение (добавление или обновление)
+    vacancyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const id = document.getElementById('vacancy-id').value;
+      const payload = {
+        position: document.getElementById('position').value.trim(),
+        company: document.getElementById('company').value.trim(),
+        salary: document.getElementById('salary').value.trim(),
+        schedule: document.getElementById('schedule').value.trim(),
+      };
+
+      if (id) {
+        await updateDoc(doc(db, 'vacancies', id), payload);
+      } else {
+        await addDoc(collection(db, 'vacancies'), {
+          ...payload,
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      closeModal();
+      await loadVacancies();
+    });
+
+    // Выход
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await signOut(auth);
+      window.location.href = '/';
+    });
+  </script>
+</body>
+</html>
